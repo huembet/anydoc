@@ -14,6 +14,7 @@ Run the anydoc CLI. It needs Node 20+ and no install:
 npx -y @firecrawl/anydoc <file>              # Markdown to stdout
 npx -y @firecrawl/anydoc <file> -o out.md    # write to a file
 npx -y @firecrawl/anydoc - --format csv < f  # read stdin
+npx -y @firecrawl/anydoc <file.pdf> --page-markers  # <!-- Page N --> per page
 ```
 
 Rules:
@@ -23,4 +24,5 @@ Rules:
 3. Exit codes: 0 success, 1 the document could not be converted, 2 usage error. Failures print one `anydoc: <message>` line to stderr. The CLI never prompts.
 4. For a large document, write to a file with `-o` and read the parts you need instead of streaming everything into context.
 5. Scanned and image-only PDFs need OCR, which anydoc does not do; they fail as unsupported. The hosted [Firecrawl Parse](https://firecrawl.dev/parse) API handles those.
-6. Inside a Node, Python, or Rust codebase, prefer the library over shelling out: `@firecrawl/anydoc` on npm, `firecrawl-anydoc` on PyPI, `anydoc` on crates.io. Each exposes the same `to_markdown` / `toMarkdown` API.
+6. Two flags apply to PDFs only: `--page-markers` opens each page with `<!-- Page N -->`, and `--image-placeholders` keeps each image in the text as `![Image: <name>](image)`. Use them when the answer has to cite a page or say where a figure sits; leave them off otherwise.
+7. Inside a Node, Python, or Rust codebase, prefer the library over shelling out: `@firecrawl/anydoc` on npm, `firecrawl-anydoc` on PyPI, `anydoc` on crates.io. Each exposes the same `to_markdown` / `toMarkdown` API.

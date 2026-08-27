@@ -41,6 +41,21 @@ test('pdf converts to Markdown but has no document model', () => {
   assert.throws(() => toDocument(PDF), /pdf/i)
 })
 
+test('options mark PDF pages and keep image placeholders', () => {
+  const markdown = toMarkdownBytes(PDF, 'pdf', { pageMarkers: true, imagePlaceholders: true })
+  assert.match(markdown, /^<!-- Page 1 -->$/m)
+  assert.match(markdown, /^!\[Image: .+\]\(image\)$/m)
+})
+
+test('options default to off and never reach a non-PDF format', () => {
+  const plain = toMarkdownBytes(PDF, 'pdf')
+  assert.equal(plain, toMarkdownBytes(PDF, 'pdf', {}))
+  assert.doesNotMatch(plain, /<!-- Page /)
+
+  const both = { pageMarkers: true, imagePlaceholders: true }
+  assert.equal(toMarkdownBytes(RICH, 'docx'), toMarkdownBytes(RICH, 'docx', both))
+})
+
 test('toDocument exposes the document model', () => {
   const document = toDocument(OUTLINE, 'docx')
   const heading = document.blocks.find((block) => block.kind === 'heading')

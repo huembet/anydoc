@@ -93,14 +93,49 @@ pub fn format_from_path(path: &str) -> Option<Format> {
     anydoc::Format::from_path(std::path::Path::new(path)).map(Format::from)
 }
 
+/// Switches that shape the Markdown a conversion writes. Only `pdf` reads
+/// them: every other format renders through the shared GFM serializer, which
+/// has nothing to configure. An omitted switch, and an omitted object, read
+/// as off. Declared for TypeScript in `typescript.rs`.
+#[derive(Default, serde::Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+struct Options {
+    page_markers: bool,
+    image_placeholders: bool,
+}
+
+impl Options {
+    /// The crate's own options. An absent argument is the default; anything
+    /// else that is not the declared shape is a caller error.
+    fn read(value: Option<js_sys::Object>) -> Result<anydoc::Options, JsValue> {
+        let Some(value) = value else {
+            return Ok(anydoc::Options::default());
+        };
+        let options: Self = serde_wasm_bindgen::from_value(value.into())
+            .map_err(|error| js_sys::Error::new(&format!("invalid options: {error}")))?;
+        Ok(anydoc::Options {
+            page_markers: options.page_markers,
+            image_placeholders: options.image_placeholders,
+        })
+    }
+}
+
 /// Convert an in-memory document to Markdown. Without a format, it is
 /// detected from the content, which signature-less formats (CSV) have to name
-/// explicitly.
+/// explicitly. `options` shapes the PDF writer and nothing else.
 ///
 /// Throws an `Error` carrying a `ConvertErrorCode` on `code`.
 #[wasm_bindgen(js_name = toMarkdownBytes)]
-pub fn to_markdown_bytes(bytes: &[u8], format: Option<Format>) -> Result<String, JsValue> {
-    anydoc::to_markdown_bytes(bytes, format.map(anydoc::Format::from)).map_err(convert_error)
+pub fn to_markdown_bytes(
+    bytes: &[u8],
+    // A trailing optional argument would otherwise cost `format` its own `?`
+    // in the generated declaration, breaking `toMarkdownBytes(bytes)`.
+    #[wasm_bindgen(unchecked_optional_param_type = "Format | null")] format: Option<Format>,
+    #[wasm_bindgen(unchecked_optional_param_type = "Options")] options: Option<js_sys::Object>,
+) -> Result<String, JsValue> {
+    let options = Options::read(options)?;
+    anydoc::to_markdown_bytes_with_options(bytes, format.map(anydoc::Format::from), options)
+        .map_err(convert_error)
 }
 
 /// Parse an in-memory document into the document model, which also carries

@@ -12,6 +12,7 @@ FIXTURES = Path(__file__).resolve().parents[2] / "tests" / "fixtures"
 OUTLINE = FIXTURES / "docx" / "handmade-outline.docx"
 RICH = FIXTURES / "docx" / "handmade-rich.docx"
 CSV = FIXTURES / "csv" / "sheet.csv"
+PDF = FIXTURES / "pdf" / "text.pdf"
 ENCRYPTED = FIXTURES / "malformed" / "encrypted--errors.odt"
 ZIPBOMB = FIXTURES / "abuse" / "zipbomb--errors.docx"
 
@@ -32,6 +33,23 @@ class AnydocTest(unittest.TestCase):
         with self.assertRaisesRegex(anydoc.ConvertError, "unrecognized file content"):
             anydoc.to_markdown_bytes(CSV.read_bytes())
         self.assertIn("| --- |", anydoc.to_markdown_bytes(CSV.read_bytes(), "csv"))
+
+    def test_the_pdf_switches_mark_pages_and_keep_image_placeholders(self):
+        markdown = anydoc.to_markdown(PDF, page_markers=True, image_placeholders=True)
+        self.assertRegex(markdown, r"(?m)^<!-- Page 1 -->$")
+        self.assertRegex(markdown, r"(?m)^!\[Image: .+\]\(image\)$")
+
+    def test_the_switches_default_to_off_and_skip_every_other_format(self):
+        plain = anydoc.to_markdown(PDF)
+        self.assertEqual(plain, anydoc.to_markdown(PDF, page_markers=False))
+        self.assertNotIn("<!-- Page ", plain)
+        docx = RICH.read_bytes()
+        self.assertEqual(
+            anydoc.to_markdown_bytes(docx, "docx"),
+            anydoc.to_markdown_bytes(
+                docx, "docx", page_markers=True, image_placeholders=True
+            ),
+        )
 
     def test_to_document_exposes_the_document_model(self):
         document = anydoc.to_document(OUTLINE.read_bytes(), "docx")

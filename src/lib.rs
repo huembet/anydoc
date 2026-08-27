@@ -94,10 +94,45 @@ impl Format {
     }
 }
 
+/// Switches that shape the Markdown a conversion writes. Only [`Format::Pdf`]
+/// reads them: every other format renders through the shared GFM serializer,
+/// which has no equivalent to configure. The default leaves both off, which
+/// is the output every other entry point produces.
+///
+/// ```no_run
+/// let bytes = std::fs::read("report.pdf")?;
+/// let options = anydoc::Options { page_markers: true, ..Default::default() };
+/// let markdown = anydoc::to_markdown_bytes_with_options(&bytes, None, options)?;
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub struct Options {
+    /// Open each PDF page with a `<!-- Page N -->` comment, `N` counting
+    /// physical pages from 1. A page the source itself numbers (a printed
+    /// folio, roman front matter) keeps whatever number it prints, in the
+    /// text; the marker is the sheet's position, not that number.
+    pub page_markers: bool,
+    /// Keep each PDF image in the text as an `![Image: <name>](image)`
+    /// placeholder, where it falls in the reading order. `<name>` is the
+    /// image's XObject name, unique only within its own page, so a caller
+    /// pairing placeholders with pdf-inspector's image rectangles has to
+    /// match on page and name together - which is what `page_markers`
+    /// makes possible.
+    pub image_placeholders: bool,
+}
+
 /// Convert a document file to Markdown. The format is detected from the
 /// file content ([`Format::from_bytes`]); the extension is the fallback for
 /// signature-less formats (CSV) and unrecognizable containers.
 pub fn to_markdown(path: impl AsRef<Path>) -> Result<String, ConvertError> {
+    to_markdown_with_options(path, Options::default())
+}
+
+/// [`to_markdown`] with [`Options`].
+pub fn to_markdown_with_options(
+    path: impl AsRef<Path>,
+    options: Options,
+) -> Result<String, ConvertError> {
     let path = path.as_ref();
     let bytes = std::fs::read(path)?;
     let Some(format) = Format::from_bytes(&bytes).or_else(|| Format::from_path(path)) else {
@@ -106,7 +141,7 @@ pub fn to_markdown(path: impl AsRef<Path>) -> Result<String, ConvertError> {
             path.display()
         )));
     };
-    to_markdown_bytes(&bytes, format)
+    to_markdown_bytes_with_options(&bytes, format, options)
 }
 
 /// Convert an in-memory document to Markdown. Pass a [`Format`] to select the
@@ -116,11 +151,20 @@ pub fn to_markdown_bytes(
     bytes: &[u8],
     format: impl Into<Option<Format>>,
 ) -> Result<String, ConvertError> {
+    to_markdown_bytes_with_options(bytes, format, Options::default())
+}
+
+/// [`to_markdown_bytes`] with [`Options`].
+pub fn to_markdown_bytes_with_options(
+    bytes: &[u8],
+    format: impl Into<Option<Format>>,
+    options: Options,
+) -> Result<String, ConvertError> {
     let format = resolve_format(bytes, format.into())?;
     // PDFs convert to Markdown directly (pdf-inspector) without passing
-    // through the document model.
+    // through the document model, and are the only format `options` reaches.
     if format == Format::Pdf {
-        return formats::pdf::to_markdown(bytes);
+        return formats::pdf::to_markdown(bytes, options);
     }
     Ok(document_to_markdown(&to_document(bytes, format)?))
 }

@@ -1,18 +1,28 @@
 //! PDF via [pdf-inspector]: classification plus direct Markdown extraction.
 //!
 //! Unlike the other frontends, pdf-inspector emits Markdown itself, so PDFs
-//! bypass the document model and the shared GFM writer. Scanned and
-//! image-only PDFs need OCR, which is out of scope here; they error as
+//! bypass the document model and the shared GFM writer. That also makes PDF
+//! the one format whose writer takes [`Options`]: the switches map onto
+//! pdf-inspector's own, and the shared GFM writer has no equivalent. Scanned
+//! and image-only PDFs need OCR, which is out of scope here; they error as
 //! unsupported. Pages flagged for OCR in an otherwise text-based document
 //! degrade with a log, consistent with the crate-wide recovery policy.
 //!
 //! [pdf-inspector]: https://github.com/firecrawl/pdf-inspector
 
+use crate::Options;
 use crate::error::ConvertError;
-use pdf_inspector::PdfError;
+use pdf_inspector::{MarkdownOptions, PdfError, PdfOptions};
 
-pub fn to_markdown(bytes: &[u8]) -> Result<String, ConvertError> {
-    let result = pdf_inspector::process_pdf_mem(bytes).map_err(map_error)?;
+pub fn to_markdown(bytes: &[u8], options: Options) -> Result<String, ConvertError> {
+    let markdown = MarkdownOptions {
+        include_page_numbers: options.page_markers,
+        include_images: options.image_placeholders,
+        ..MarkdownOptions::default()
+    };
+    let result =
+        pdf_inspector::process_pdf_mem_with_options(bytes, PdfOptions::new().markdown(markdown))
+            .map_err(map_error)?;
     if !result.pages_needing_ocr.is_empty() {
         log::warn!(
             "{} of {} pages need OCR and were not extracted",
