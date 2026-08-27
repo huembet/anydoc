@@ -22,6 +22,7 @@ const fixture = (name) => fileURLToPath(new URL(`../tests/fixtures/${name}`, imp
 const OUTLINE = fixture('docx/handmade-outline.docx')
 const RICH = fixture('docx/handmade-rich.docx')
 const CSV = fixture('csv/sheet.csv')
+const PDF = fixture('pdf/text.pdf')
 const ENCRYPTED = fixture('malformed/encrypted--errors.odt')
 
 test('toMarkdown detects the format from the file content', async () => {
@@ -40,6 +41,22 @@ test('toMarkdownBytes detects the format when none is named', async () => {
   // CSV carries no signature, so it has to be named.
   await assert.rejects(toMarkdownBytes(await readFile(CSV)), /unrecognized file content/)
   assert.match(await toMarkdownBytes(await readFile(CSV), 'csv'), /\| --- \|/)
+})
+
+test('options mark PDF pages and keep image placeholders', async () => {
+  const markdown = await toMarkdown(PDF, { pageMarkers: true, imagePlaceholders: true })
+  assert.match(markdown, /^<!-- Page 1 -->$/m)
+  assert.match(markdown, /^!\[Image: .+\]\(image\)$/m)
+})
+
+test('options default to off and never reach a non-PDF format', async () => {
+  const plain = await toMarkdown(PDF)
+  assert.equal(plain, await toMarkdown(PDF, {}))
+  assert.doesNotMatch(plain, /<!-- Page /)
+
+  const both = { pageMarkers: true, imagePlaceholders: true }
+  const docx = await readFile(RICH)
+  assert.equal(await toMarkdownBytes(docx, 'docx'), await toMarkdownBytes(docx, 'docx', both))
 })
 
 test('toDocument exposes the document model', async () => {
@@ -116,6 +133,15 @@ test('cli reads stdin with an explicit format', async () => {
   child.child.stdin.end(await readFile(CSV))
   const { stdout } = await child
   assert.match(stdout, /\| --- \|/)
+})
+
+test('cli --page-markers and --image-placeholders shape the PDF output', async () => {
+  const { stdout } = await runCli([PDF, '--page-markers', '--image-placeholders'])
+  assert.match(stdout, /^<!-- Page 1 -->$/m)
+  assert.match(stdout, /^!\[Image: .+\]\(image\)$/m)
+
+  const { stdout: plain } = await runCli([PDF])
+  assert.doesNotMatch(plain, /<!-- Page /)
 })
 
 test('cli exits 1 when the document cannot be converted', async () => {

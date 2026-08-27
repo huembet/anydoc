@@ -42,7 +42,23 @@ markdown = anydoc.to_markdown_bytes(data, "csv")
 
 # Or stop at the document model, which also carries embedded assets:
 document = anydoc.to_document(data)
+
+# PDF-only switches; every other format ignores them:
+paged = anydoc.to_markdown("paper.pdf", page_markers=True, image_placeholders=True)
 ```
+
+## PDF options
+
+`to_markdown` and `to_markdown_bytes` take two keyword-only switches. Both are off by default, and only `pdf` reads them: every other format renders through the shared serializer, which has nothing to configure.
+
+| Keyword | Effect |
+| ------- | ------ |
+| `page_markers` | Opens each page with `<!-- Page N -->`, `N` counting physical pages from 1 |
+| `image_placeholders` | Keeps each image in the text as `![Image: <name>](image)`, where it falls in the reading order |
+
+`<name>` is the image's XObject name, which is unique only within its own page, so pair the two switches to identify one image: the page from the marker, the image from the name.
+
+A marker counts sheets, not printed folios. A book whose front matter is numbered in roman keeps those numbers in the text, where the source prints them; the marker beside them still counts from 1.
 
 ## Errors
 

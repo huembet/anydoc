@@ -240,6 +240,30 @@ export declare const enum NoteKind {
   endnote = 'endnote'
 }
 
+/**
+ * Switches that shape the Markdown a conversion writes. Only `pdf` reads
+ * them: every other format renders through the shared GFM serializer, which
+ * has nothing to configure. Omitting a switch, or the whole object, leaves
+ * it off.
+ */
+export interface Options {
+  /**
+   * Open each PDF page with a `<!-- Page N -->` comment, `N` counting
+   * physical pages from 1. A page the source itself numbers keeps whatever
+   * number it prints, in the text; the marker is the sheet's position, not
+   * that number.
+   */
+  pageMarkers?: boolean
+  /**
+   * Keep each PDF image in the text as an `![Image: <name>](image)`
+   * placeholder, where it falls in the reading order. `<name>` is the
+   * image's XObject name, unique only within its own page, so pairing
+   * placeholders with image rectangles has to match on page and name
+   * together - which is what `pageMarkers` makes possible.
+   */
+  imagePlaceholders?: boolean
+}
+
 /** Fully resolved character style. */
 export interface Style {
   bold: boolean
@@ -286,7 +310,7 @@ export declare function toDocument(bytes: Uint8Array, format?: Format | undefine
  * Rejects with an `Error` carrying a `ConvertErrorCode` on `code`; a file
  * that cannot be read is `'io'`.
  */
-export declare function toMarkdown(path: string): Promise<string>
+export declare function toMarkdown(path: string, options?: Options | undefined | null): Promise<string>
 
 /**
  * Convert an in-memory document to Markdown. Without a format, it is
@@ -295,4 +319,4 @@ export declare function toMarkdown(path: string): Promise<string>
  *
  * Rejects with an `Error` carrying a `ConvertErrorCode` on `code`.
  */
-export declare function toMarkdownBytes(bytes: Uint8Array, format?: Format | undefined | null): Promise<string>
+export declare function toMarkdownBytes(bytes: Uint8Array, format?: Format | undefined | null, options?: Options | undefined | null): Promise<string>

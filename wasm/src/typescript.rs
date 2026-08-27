@@ -27,6 +27,30 @@ export type ConvertErrorCode =
   /** A part required for any meaningful output is absent. */
   | 'missingPart'
 
+/**
+ * Switches that shape the Markdown a conversion writes. Only `pdf` reads
+ * them: every other format renders through the shared GFM serializer, which
+ * has nothing to configure. An omitted switch, and an omitted object, read
+ * as off.
+ */
+export interface Options {
+  /**
+   * Open each PDF page with a `<!-- Page N -->` comment, `N` counting
+   * physical pages from 1. A page the source itself numbers keeps whatever
+   * number it prints, in the text; the marker is the sheet's position, not
+   * that number.
+   */
+  pageMarkers?: boolean
+  /**
+   * Keep each PDF image in the text as an `![Image: <name>](image)`
+   * placeholder, where it falls in the reading order. `<name>` is the
+   * image's XObject name, unique only within its own page, so pairing
+   * placeholders with image rectangles has to match on page and name
+   * together - which is what `pageMarkers` makes possible.
+   */
+  imagePlaceholders?: boolean
+}
+
 export interface Document {
   blocks: Array<Block>
   /**

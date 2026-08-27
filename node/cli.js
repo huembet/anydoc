@@ -21,6 +21,10 @@ Options:
                          ${FORMATS}
                          (extension aliases like xls, docm, ppsx resolve
                          to these)
+      --page-markers     Open each PDF page with <!-- Page N --> (PDF only)
+      --image-placeholders
+                         Keep each PDF image in the text as
+                         ![Image: <name>](image) (PDF only)
   -h, --help             Print this help and exit
   -V, --version          Print the version and exit
 
@@ -28,6 +32,12 @@ The format is detected from the file content; the file extension is the
 fallback for signature-less formats (CSV). stdin has no extension, so CSV
 input from stdin needs --format csv. Scanned or image-only PDFs need OCR,
 which anydoc does not do, and error as unsupported.
+
+--page-markers and --image-placeholders shape the PDF writer only; every
+other format renders through the shared serializer, which has nothing to
+configure, and ignores them. An image placeholder names the image's XObject,
+which is unique only within its own page, so pair the two flags to identify
+one: the page from the marker, the image from the name.
 
 Exit codes:
   0  success
@@ -38,6 +48,7 @@ Examples:
   anydoc report.docx
   anydoc slides.pptx -o slides.md
   anydoc - --format csv < data.csv
+  anydoc paper.pdf --page-markers --image-placeholders
   curl -s https://example.com/paper.pdf | anydoc -
 `
 
@@ -50,7 +61,7 @@ function fail(code, message) {
 }
 
 function parseArgs(argv) {
-  const args = { input: null, output: null, format: null }
+  const args = { input: null, output: null, format: null, options: {} }
   let positionalOnly = false
   for (let i = 0; i < argv.length; i++) {
     let arg = argv[i]
@@ -95,6 +106,12 @@ function parseArgs(argv) {
       case '--format':
         args.format = value()
         break
+      case '--page-markers':
+        args.options.pageMarkers = true
+        break
+      case '--image-placeholders':
+        args.options.imagePlaceholders = true
+        break
       default:
         fail(USAGE_ERROR, `unknown option '${arg}' (see anydoc --help)`)
     }
@@ -134,11 +151,11 @@ async function main() {
   let markdown
   try {
     if (args.input === '-') {
-      markdown = await toMarkdownBytes(await readStdin(), format)
+      markdown = await toMarkdownBytes(await readStdin(), format, args.options)
     } else if (format !== undefined) {
-      markdown = await toMarkdownBytes(await readFile(args.input), format)
+      markdown = await toMarkdownBytes(await readFile(args.input), format, args.options)
     } else {
-      markdown = await toMarkdown(args.input)
+      markdown = await toMarkdown(args.input, args.options)
     }
   } catch (error) {
     fail(CONVERSION_ERROR, error.message)

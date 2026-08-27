@@ -32,6 +32,7 @@ The package ships an `anydoc` command, so `npx` converts a document with no inst
 npx @firecrawl/anydoc report.docx               # Markdown to stdout
 npx @firecrawl/anydoc slides.pptx -o slides.md  # or to a file
 npx @firecrawl/anydoc - --format csv < data.csv # read stdin
+npx @firecrawl/anydoc paper.pdf --page-markers   # mark where each PDF page starts
 ```
 
 Markdown goes to stdout, errors to stderr, and `anydoc --help` covers the rest.
@@ -52,7 +53,23 @@ const fromCsv = await toMarkdownBytes(bytes, 'csv');
 
 // Or stop at the document model, which also carries embedded assets:
 const document = await toDocument(bytes);
+
+// PDF-only switches; every other format ignores them:
+const paged = await toMarkdown('paper.pdf', { pageMarkers: true, imagePlaceholders: true });
 ```
+
+## PDF options
+
+`toMarkdown` and `toMarkdownBytes` take an `Options` object as their last argument. Both switches are off by default, and only `pdf` reads them: every other format renders through the shared serializer, which has nothing to configure.
+
+| Option | Effect |
+| ------ | ------ |
+| `pageMarkers` | Opens each page with `<!-- Page N -->`, `N` counting physical pages from 1 |
+| `imagePlaceholders` | Keeps each image in the text as `![Image: <name>](image)`, where it falls in the reading order |
+
+`<name>` is the image's XObject name, which is unique only within its own page, so pair the two switches to identify one image: the page from the marker, the image from the name. The CLI spells them `--page-markers` and `--image-placeholders`.
+
+A marker counts sheets, not printed folios. A book whose front matter is numbered in roman keeps those numbers in the text, where the source prints them; the marker beside them still counts from 1.
 
 ## Errors
 

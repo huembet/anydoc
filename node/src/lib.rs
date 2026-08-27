@@ -69,6 +69,37 @@ impl From<anydoc::Format> for Format {
     }
 }
 
+/// Switches that shape the Markdown a conversion writes. Only `pdf` reads
+/// them: every other format renders through the shared GFM serializer, which
+/// has nothing to configure. Omitting a switch, or the whole object, leaves
+/// it off.
+#[napi(object)]
+#[derive(Clone, Copy, Default)]
+pub struct Options {
+    /// Open each PDF page with a `<!-- Page N -->` comment, `N` counting
+    /// physical pages from 1. A page the source itself numbers keeps whatever
+    /// number it prints, in the text; the marker is the sheet's position, not
+    /// that number.
+    pub page_markers: Option<bool>,
+    /// Keep each PDF image in the text as an `![Image: <name>](image)`
+    /// placeholder, where it falls in the reading order. `<name>` is the
+    /// image's XObject name, unique only within its own page, so pairing
+    /// placeholders with image rectangles has to match on page and name
+    /// together - which is what `pageMarkers` makes possible.
+    pub image_placeholders: Option<bool>,
+}
+
+impl Options {
+    /// The crate's own options, with an omitted switch reading as off.
+    fn resolve(options: Option<Self>) -> anydoc::Options {
+        let options = options.unwrap_or_default();
+        anydoc::Options {
+            page_markers: options.page_markers.unwrap_or(false),
+            image_placeholders: options.image_placeholders.unwrap_or(false),
+        }
+    }
+}
+
 /// Detect the format from the content itself: the signature and identity each
 /// container specification designates (PDF header, RTF open group, OLE stream
 /// names, ZIP package mimetype/content types). Plain-text formats (CSV) carry
@@ -97,8 +128,12 @@ pub fn format_from_path(path: String) -> Option<Format> {
 /// Rejects with an `Error` carrying a `ConvertErrorCode` on `code`; a file
 /// that cannot be read is `'io'`.
 #[napi(ts_return_type = "Promise<string>")]
-pub fn to_markdown(path: String) -> AsyncTask<MarkdownFileTask> {
-    AsyncTask::new(MarkdownFileTask { path, failure: Failure::default() })
+pub fn to_markdown(path: String, options: Option<Options>) -> AsyncTask<MarkdownFileTask> {
+    AsyncTask::new(MarkdownFileTask {
+        path,
+        options: Options::resolve(options),
+        failure: Failure::default(),
+    })
 }
 
 /// Convert an in-memory document to Markdown. Without a format, it is
@@ -110,10 +145,12 @@ pub fn to_markdown(path: String) -> AsyncTask<MarkdownFileTask> {
 pub fn to_markdown_bytes(
     bytes: Uint8Array,
     format: Option<Format>,
+    options: Option<Options>,
 ) -> AsyncTask<MarkdownBytesTask> {
     AsyncTask::new(MarkdownBytesTask {
         bytes: bytes.to_vec(),
         format: format.map(Into::into),
+        options: Options::resolve(options),
         failure: Failure::default(),
     })
 }
@@ -162,6 +199,7 @@ impl Failure {
 
 pub struct MarkdownFileTask {
     path: String,
+    options: anydoc::Options,
     failure: Failure,
 }
 
@@ -170,7 +208,8 @@ impl Task for MarkdownFileTask {
     type JsValue = String;
 
     fn compute(&mut self) -> Result<Self::Output> {
-        anydoc::to_markdown(&self.path).map_err(|e| self.failure.capture(e))
+        anydoc::to_markdown_with_options(&self.path, self.options)
+            .map_err(|e| self.failure.capture(e))
     }
 
     fn resolve(&mut self, _env: Env, output: Self::Output) -> Result<Self::JsValue> {
@@ -185,6 +224,7 @@ impl Task for MarkdownFileTask {
 pub struct MarkdownBytesTask {
     bytes: Vec<u8>,
     format: Option<anydoc::Format>,
+    options: anydoc::Options,
     failure: Failure,
 }
 
@@ -193,7 +233,8 @@ impl Task for MarkdownBytesTask {
     type JsValue = String;
 
     fn compute(&mut self) -> Result<Self::Output> {
-        anydoc::to_markdown_bytes(&self.bytes, self.format).map_err(|e| self.failure.capture(e))
+        anydoc::to_markdown_bytes_with_options(&self.bytes, self.format, self.options)
+            .map_err(|e| self.failure.capture(e))
     }
 
     fn resolve(&mut self, _env: Env, output: Self::Output) -> Result<Self::JsValue> {

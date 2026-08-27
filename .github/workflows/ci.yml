@@ -16,7 +16,12 @@ concurrency:
 jobs:
   rust:
     name: Rust
-    runs-on: blacksmith-8vcpu-ubuntu-2404
+    # Blacksmith's pool by default, which is what upstream runs on. A fork
+    # without that pool sets the CI_RUNNER repository variable to a label it
+    # does have (ubuntu-latest); otherwise every job sits queued until it
+    # times out, waiting for a runner nothing will ever offer. Spelled out per
+    # job because workflow YAML takes no anchors.
+    runs-on: ${{ vars.CI_RUNNER || 'blacksmith-8vcpu-ubuntu-2404' }}
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
@@ -32,7 +37,7 @@ jobs:
 
   node:
     name: Node bindings
-    runs-on: blacksmith-8vcpu-ubuntu-2404
+    runs-on: ${{ vars.CI_RUNNER || 'blacksmith-8vcpu-ubuntu-2404' }}
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
@@ -59,7 +64,7 @@ jobs:
 
   wasm:
     name: Wasm bindings
-    runs-on: blacksmith-8vcpu-ubuntu-2404
+    runs-on: ${{ vars.CI_RUNNER || 'blacksmith-8vcpu-ubuntu-2404' }}
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
@@ -82,7 +87,7 @@ jobs:
 
   python:
     name: Python bindings
-    runs-on: blacksmith-8vcpu-ubuntu-2404
+    runs-on: ${{ vars.CI_RUNNER || 'blacksmith-8vcpu-ubuntu-2404' }}
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable

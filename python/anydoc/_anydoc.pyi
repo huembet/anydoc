@@ -53,15 +53,34 @@ def format_from_extension(extension: str) -> Format | None:
 def format_from_path(path: str | os.PathLike[str]) -> Format | None:
     """The format a path's extension names."""
 
-def to_markdown(path: str | os.PathLike[str]) -> str:
+def to_markdown(
+    path: str | os.PathLike[str],
+    *,
+    page_markers: bool = False,
+    image_placeholders: bool = False,
+) -> str:
     """Convert a document file to Markdown. The format is detected from the
     file content; the extension is the fallback for signature-less formats
-    (CSV) and unrecognizable containers."""
+    (CSV) and unrecognizable containers.
 
-def to_markdown_bytes(data: bytes | bytearray, format: Format | None = None) -> str:
+    `page_markers` opens each PDF page with a `<!-- Page N -->` comment, `N`
+    counting physical pages from 1. `image_placeholders` keeps each PDF image
+    in the text as an `![Image: <name>](image)` placeholder, where it falls
+    in the reading order. Both are PDF-only and off by default."""
+
+def to_markdown_bytes(
+    data: bytes | bytearray,
+    format: Format | None = None,
+    *,
+    page_markers: bool = False,
+    image_placeholders: bool = False,
+) -> str:
     """Convert an in-memory document to Markdown. Without a format, it is
     detected from the content, which signature-less formats (CSV) have to
-    name explicitly."""
+    name explicitly.
+
+    `page_markers` and `image_placeholders` are the PDF-only switches
+    `to_markdown` documents."""
 
 def to_document(data: bytes | bytearray, format: Format | None = None) -> Document:
     """Parse an in-memory document into the document model, which also

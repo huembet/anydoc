@@ -30,6 +30,7 @@ The [skill](skills/convert-documents-to-markdown/SKILL.md) teaches the agent to 
 npx @firecrawl/anydoc report.docx               # Markdown to stdout
 npx @firecrawl/anydoc slides.pptx -o slides.md  # or to a file
 npx @firecrawl/anydoc - --format csv < data.csv # read stdin
+npx @firecrawl/anydoc paper.pdf --page-markers  # mark where each PDF page starts
 ```
 
 `npx` downloads the prebuilt binary for your platform on first run. For a permanent `anydoc` command, install globally with `npm install -g @firecrawl/anydoc`. Run `anydoc --help` for all options.
@@ -54,6 +55,9 @@ const fromCsv = await toMarkdownBytes(bytes, 'csv');
 
 // Or stop at the document model, which also carries embedded assets:
 const document = await toDocument(bytes);
+
+// PDF-only switches; every other format ignores them:
+const paged = await toMarkdown('paper.pdf', { pageMarkers: true, imagePlaceholders: true });
 ```
 
 > Full API reference: [node/README.md](node/README.md)
@@ -78,6 +82,9 @@ markdown = anydoc.to_markdown_bytes(data, "csv")
 
 # Or stop at the document model, which also carries embedded assets:
 document = anydoc.to_document(data)
+
+# PDF-only switches; every other format ignores them:
+paged = anydoc.to_markdown("paper.pdf", page_markers=True, image_placeholders=True)
 ```
 
 > Full API reference: [python/README.md](python/README.md)
@@ -101,6 +108,9 @@ const fromCsv = toMarkdownBytes(bytes, 'csv');
 
 // Or stop at the document model, which also carries embedded assets:
 const document = toDocument(bytes);
+
+// PDF-only switches; every other format ignores them:
+const paged = toMarkdownBytes(bytes, 'pdf', { pageMarkers: true, imagePlaceholders: true });
 ```
 
 > Full API reference: [wasm/README.md](wasm/README.md)
@@ -123,6 +133,10 @@ let markdown = anydoc::to_markdown_bytes(&bytes, anydoc::Format::Csv)?;
 
 // Or stop at the document model, which also carries embedded assets:
 let document = anydoc::to_document(&bytes, None)?;
+
+// PDF-only switches; every other format ignores them:
+let options = anydoc::Options { page_markers: true, image_placeholders: true };
+let paged = anydoc::to_markdown_bytes_with_options(&bytes, None, options)?;
 ```
 
 ## Features
@@ -134,7 +148,7 @@ let document = anydoc::to_document(&bytes, None)?;
 - **Content-based format detection.** The format is read from the bytes themselves (PDF header, RTF open group, OLE stream names, ZIP package mimetype), so mislabeled files still convert correctly.
 - **Fast.** Pure Rust, no ML models, no external services. Median conversion time is under 5ms per document.
 - **Bindings that stay out of the way.** Node.js conversion runs on the libuv thread pool and never blocks the event loop; Python releases the GIL so other threads keep running. TypeScript types and Python stubs ship with the packages.
-- **PDF support built in.** Text-based PDFs convert locally through [pdf-inspector](https://github.com/firecrawl/pdf-inspector), no OCR service required.
+- **PDF support built in.** Text-based PDFs convert locally through [pdf-inspector](https://github.com/firecrawl/pdf-inspector), no OCR service required, with optional [page markers and image placeholders](#pdf-options) for pipelines that need to cite a page or line an image up with the text around it.
 - **Agent ready.** Ships as an [Agent Skill](#agent-skill): one `npx skills add firecrawl/anydoc` and any agent can read office documents.
 
 ## Supported formats
@@ -199,6 +213,36 @@ Format::from_path(Path::new("report.odt")); // Some(Format::Odt)
 ```
 
 The same three functions exist in Node (`formatFromBytes`, ...) and Python (`anydoc.format_from_bytes`, ...).
+
+## PDF options
+
+PDF is the one format with switches, because it is the one format that bypasses the shared GFM serializer: pdf-inspector writes its Markdown directly. Both are off by default, and every other format ignores them.
+
+| Option | Effect |
+| ------ | ------ |
+| `page_markers` | Opens each page with `<!-- Page N -->`, `N` counting physical pages from 1 |
+| `image_placeholders` | Keeps each image in the text as `![Image: <name>](image)`, where it falls in the reading order |
+
+```rust
+let options = anydoc::Options { page_markers: true, image_placeholders: true };
+let markdown = anydoc::to_markdown_with_options("paper.pdf", options)?;
+```
+
+```markdown
+<!-- Page 4 -->
+
+## Empirischer Teil
+
+![Image: Im12](image)
+
+Abbildung 1: Bruttoinlandsprodukt nach Quartalen.
+```
+
+`<name>` is the image's XObject name, which is unique only within its own page, so pair the two switches to identify one image: the page from the marker, the image from the name. That pair is what a retrieval pipeline needs to cite a page, and what a multimodal one needs to line a cropped figure up with the text around it. The image bytes themselves stay in the PDF; `to_document` has no PDF form, so crop them with pdf-inspector's own rectangles.
+
+A marker counts sheets, not printed folios. A book whose front matter is numbered in roman keeps those numbers in the text, where the source prints them; the marker beside them still counts from 1.
+
+The CLI spells the switches `--page-markers` and `--image-placeholders`; Node and wasm take them as an options object (`pageMarkers`, `imagePlaceholders`), Python as keyword arguments.
 
 ## Errors
 

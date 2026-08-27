@@ -26,6 +26,9 @@ const fromCsv = toMarkdownBytes(bytes, 'csv');
 // Or stop at the document model, which also carries embedded assets:
 const document = toDocument(bytes);
 
+// PDF-only switches; every other format ignores them:
+const paged = toMarkdownBytes(bytes, 'pdf', { pageMarkers: true, imagePlaceholders: true });
+
 // Format detection on its own:
 formatFromBytes(bytes); // 'docx', or undefined when nothing matches
 ```
@@ -33,6 +36,17 @@ formatFromBytes(bytes); // 'docx', or undefined when nothing matches
 The package is built with `wasm-pack --target web`: it loads with a plain `<script type="module">` and with bundlers that handle the `new URL(..., import.meta.url)` asset pattern (Vite, webpack 5, Rollup). In Node, pass the module bytes to `initSync` instead of calling `init` (see [`test.mjs`](wasm/test.mjs)).
 
 Calls are synchronous: wasm runs single-threaded on the calling thread, so convert on a worker if the main thread must stay responsive.
+
+## PDF options
+
+`toMarkdownBytes` takes an `Options` object as its third argument. Both switches are off by default, and only `pdf` reads them: every other format renders through the shared serializer, which has nothing to configure.
+
+| Option | Effect |
+| ------ | ------ |
+| `pageMarkers` | Opens each page with `<!-- Page N -->`, `N` counting physical pages from 1 |
+| `imagePlaceholders` | Keeps each image in the text as `![Image: <name>](image)`, where it falls in the reading order |
+
+`<name>` is the image's XObject name, which is unique only within its own page, so pair the two switches to identify one image: the page from the marker, the image from the name.
 
 ## Errors
 

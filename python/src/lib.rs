@@ -146,22 +146,51 @@ fn format_from_path(path: PathBuf) -> Option<&'static str> {
     anydoc::Format::from_path(&path).map(format_name)
 }
 
+/// The Markdown switches, which only `pdf` reads: every other format renders
+/// through the shared GFM serializer, which has nothing to configure.
+fn options(page_markers: bool, image_placeholders: bool) -> anydoc::Options {
+    anydoc::Options { page_markers, image_placeholders }
+}
+
 /// Convert a document file to Markdown. The format is detected from the file
 /// content; the extension is the fallback for signature-less formats (CSV)
 /// and unrecognizable containers.
+///
+/// `page_markers` opens each PDF page with a `<!-- Page N -->` comment, `N`
+/// counting physical pages from 1. `image_placeholders` keeps each PDF image
+/// in the text as an `![Image: <name>](image)` placeholder, where it falls in
+/// the reading order. Both are PDF-only and off by default.
 #[pyfunction]
-fn to_markdown(py: Python<'_>, path: PathBuf) -> PyResult<String> {
-    py.detach(|| anydoc::to_markdown(&path)).map_err(|e| convert_error(py, e))
+#[pyo3(signature = (path, *, page_markers=false, image_placeholders=false))]
+fn to_markdown(
+    py: Python<'_>,
+    path: PathBuf,
+    page_markers: bool,
+    image_placeholders: bool,
+) -> PyResult<String> {
+    let options = options(page_markers, image_placeholders);
+    py.detach(|| anydoc::to_markdown_with_options(&path, options)).map_err(|e| convert_error(py, e))
 }
 
 /// Convert an in-memory document to Markdown. Without a format, it is
 /// detected from the content, which signature-less formats (CSV) have to name
 /// explicitly.
+///
+/// `page_markers` and `image_placeholders` are the PDF-only switches
+/// `to_markdown` documents.
 #[pyfunction]
-#[pyo3(signature = (data, format=None))]
-fn to_markdown_bytes(py: Python<'_>, data: Vec<u8>, format: Option<&str>) -> PyResult<String> {
+#[pyo3(signature = (data, format=None, *, page_markers=false, image_placeholders=false))]
+fn to_markdown_bytes(
+    py: Python<'_>,
+    data: Vec<u8>,
+    format: Option<&str>,
+    page_markers: bool,
+    image_placeholders: bool,
+) -> PyResult<String> {
     let format = format.map(parse_format).transpose()?;
-    py.detach(|| anydoc::to_markdown_bytes(&data, format)).map_err(|e| convert_error(py, e))
+    let options = options(page_markers, image_placeholders);
+    py.detach(|| anydoc::to_markdown_bytes_with_options(&data, format, options))
+        .map_err(|e| convert_error(py, e))
 }
 
 /// Parse an in-memory document into the document model, which also carries
